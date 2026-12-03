@@ -1,14 +1,33 @@
+# Core pipeline
 langchain
 langchain-core
 langchain-community
 langchain-text-splitters
-pypdf
-pymupdf
+langchain-groq
 sentence-transformers
 faiss-cpu
-chromadb
-langchain-groq
+rank_bm25
 python-dotenv
+
+# Document loaders
+pypdf
+pymupdf
+docx2txt
+pandas
+openpyxl
+
+# API and UI
+fastapi
+uvicorn
+python-multipart
+streamlit
+requests
+
+# Tests
+pytest
+
+# Notebooks (agentic RAG, evaluation, other vector stores)
+chromadb
 typesense
 langchain_openai
 langgraph

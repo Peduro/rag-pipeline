@@ -1,17 +1,41 @@
 # rag-pipeline
 
-A Retrieval-Augmented Generation (RAG) pipeline in Python. Drop your documents into `data/`, ask a question, and get an answer grounded in those documents.
+A Retrieval-Augmented Generation (RAG) system in Python. Put documents in `data/` (or upload them), ask a question, and get an answer grounded in those documents, with citations to the file and page it came from.
+
+## Features
+
+- **Multi-format ingestion** – PDF, Word, Excel, CSV, TXT and Markdown, each chunk tagged with its source file and page
+- **Incremental indexing** – a SHA-256 manifest means only new or changed files are re-embedded; deleted files are dropped from the index
+- **Hybrid retrieval** – FAISS vector search (cosine similarity) and BM25 keyword search, merged with reciprocal rank fusion
+- **Re-ranking** – a cross-encoder re-scores the candidates against the question before they reach the LLM
+- **Grounded, cited answers** – the LLM answers only from the retrieved passages and cites them like `[1]`; questions with no relevant passage get "I couldn't find an answer" instead of a guess
+- **FastAPI service + Streamlit chat UI** – ask questions, upload documents and re-index over HTTP
 
 ## How it works
 
-1. **Load** – read PDF, TXT, CSV, Excel, Word and JSON files into LangChain `Document` objects (`src/data_loader.py`)
-2. **Chunk** – split documents into overlapping chunks with `RecursiveCharacterTextSplitter` (`src/embedding.py`)
-3. **Embed** – turn each chunk into a vector with `all-MiniLM-L6-v2` from sentence-transformers (`src/embedding.py`)
-4. **Store** – index the vectors in FAISS and save the index to `faiss_store/` (`src/vectorstore.py`)
-5. **Retrieve** – find the top-k chunks closest to the question (`src/vectorstore.py`)
-6. **Generate** – send the retrieved context to a Groq-hosted LLM to write the answer (`src/search.py`)
+```mermaid
+flowchart LR
+    A[data/ files] --> B[Load + tag source/page]
+    B --> C[Chunk]
+    C --> D[Embed<br/>all-MiniLM-L6-v2]
+    D --> E[(FAISS index)]
+    C --> F[(BM25 index)]
+    Q[Question] --> E & F
+    E & F --> G[Reciprocal rank fusion]
+    G --> H[Cross-encoder re-rank]
+    H --> I{Relevant?}
+    I -- yes --> J[Groq LLM<br/>answer + citations]
+    I -- no --> K["I couldn't find an answer"]
+```
 
-The index is built on the first run and reused after that.
+| Step | Code |
+|---|---|
+| Load files, tag source and page | `src/data_loader.py` |
+| Chunk and embed | `src/embedding.py` |
+| FAISS index with per-file add/remove | `src/vectorstore.py` |
+| Incremental sync with the data folder | `src/indexer.py` |
+| Hybrid search + re-ranking | `src/retriever.py` |
+| Grounded answer with citations | `src/search.py` |
 
 ## Setup
 
@@ -31,23 +55,61 @@ You can get a free key at https://console.groq.com/keys.
 
 ## Usage
 
-Put your files in `data/`, then run:
+**Command line**
 
 ```bash
 python app.py "What are the types of machine learning?"
 ```
 
-To rebuild the index after adding new files, delete the `faiss_store/` folder and run again.
+```
+Answer:
+The types of machine learning are: 1. Supervised Learning 2. Unsupervised Learning 3. Reinforcement Learning [1]
+
+Sources:
+  [1] text_files/machine_learning.txt  (relevance 9.273)
+```
+
+**API**
+
+```bash
+uvicorn api:app --port 8000
+```
+
+| Method | Endpoint | What it does |
+|---|---|---|
+| GET | `/health` | Status and number of indexed chunks |
+| POST | `/ask` | `{"question": "...", "top_k": 3}` → answer + sources |
+| POST | `/documents` | Upload a file (multipart) and index it |
+| POST | `/ingest` | Re-scan `data/` for new, changed or deleted files |
+
+Interactive docs at http://localhost:8000/docs.
+
+**Chat UI** (with the API running)
+
+```bash
+streamlit run ui.py
+```
+
+**Tests**
+
+```bash
+pytest
+```
 
 ## Project structure
 
 ```
-├── app.py                  # entry point
+├── app.py                  # command-line entry point
+├── api.py                  # FastAPI service
+├── ui.py                   # Streamlit chat UI
 ├── src/
-│   ├── data_loader.py      # multi-format document loading
+│   ├── data_loader.py      # multi-format loading with source/page metadata
 │   ├── embedding.py        # chunking + embeddings
-│   ├── vectorstore.py      # FAISS index build/save/load/query
-│   └── search.py           # retrieval + LLM answer
+│   ├── vectorstore.py      # FAISS index (cosine similarity, add/remove per file)
+│   ├── indexer.py          # incremental indexing
+│   ├── retriever.py        # hybrid search + cross-encoder re-ranking
+│   └── search.py           # grounded answers with citations
+├── tests/                  # unit tests
 ├── notebook/               # document & PDF loader experiments
 ├── agenticrag/             # agentic RAG with LangGraph
 ├── 1-rag_evaluation.ipynb  # evaluating RAG answers
