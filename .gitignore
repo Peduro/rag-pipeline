@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Virtual environment
+.venv/
+venv/
+
+# Secrets
+.env
+
+# Local data (keep sample text files only)
+data/pdf/
+*.pdf
+
+# Built vector index (regenerate with the build step)
+faiss_store/
