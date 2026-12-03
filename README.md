@@ -54,6 +54,6 @@ To rebuild the index after adding new files, delete the `faiss_store/` folder an
 └── data/                   # your documents
 ```
 
-## Credits
+## License
 
-Based on Krish Naik's [RAG-Tutorials](https://github.com/krishnaik06/RAG-Tutorials), licensed under GPL-3.0.
+GPL-3.0, see [LICENSE](LICENSE).
