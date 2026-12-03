@@ -12,7 +12,9 @@ venv/
 
 # Local data (keep sample text files only)
 data/pdf/
+data/uploads/
 *.pdf
 
-# Built vector index (regenerate with the build step)
+# Built vector index (rebuilt automatically from data/)
 faiss_store/
+.pytest_cache/
